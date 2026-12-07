@@ -1,0 +1,6 @@
+{
+  "name": "VeriTask",
+  "description": "A 100% serverless, privacy-first Todo Dashboard secured by on-device facial recognition and hashed PIN fallback.",
+  "requestFramePermissions": ["camera"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
