@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import {
   AlertCircle,
   CheckCircle2,
@@ -47,7 +47,21 @@ interface AuthViewProps {
 type AuthTab = 'login' | 'register' | 'pin';
 
 const MAX_FACE_ATTEMPTS = 3;
+const AUTH_LOADING_DELAY_MS = 2200;
 const SWISS_EASE = [0.16, 1, 0.3, 1] as const;
+
+function waitForMinDelay(
+  startedAt: number,
+  minMs = AUTH_LOADING_DELAY_MS
+): Promise<void> {
+  const remaining = Math.max(0, minMs - (Date.now() - startedAt));
+  if (remaining === 0) {
+    return Promise.resolve();
+  }
+  return new Promise((resolve) => {
+    window.setTimeout(resolve, remaining);
+  });
+}
 
 const AUTH_TABS: { id: AuthTab; label: string }[] = [
   { id: 'login', label: 'Face Sign In' },
@@ -93,9 +107,21 @@ export default function AuthView({
   const [showLoginPin, setShowLoginPin] = useState(false);
   const [isSubmittingPin, setIsSubmittingPin] = useState(false);
 
+  const isMountedRef = useRef(true);
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
+
   const modelsReady = modelProgress.status === 'ready';
+  const isBusy = isScanning || isSubmittingReg || isSubmittingPin;
 
   const switchTab = (tab: AuthTab) => {
+    if (isBusy) {
+      return;
+    }
     setActiveTab(tab);
     setErrorMessage(null);
     setInfoMessage(null);
@@ -120,6 +146,7 @@ export default function AuthView({
     }
 
     setIsScanning(true);
+    const startedAt = Date.now();
     try {
       const liveDescriptor = await extractFaceDescriptor(video);
       const match = matchFaceDescriptor(
@@ -129,6 +156,10 @@ export default function AuthView({
       );
 
       if (match) {
+        await waitForMinDelay(startedAt);
+        if (!isMountedRef.current) {
+          return;
+        }
         setCameraActive(false);
         setFailedAttempts(0);
         const updatedUser = touchUserLogin(match.user.id);
@@ -218,6 +249,7 @@ export default function AuthView({
     }
 
     setIsSubmittingReg(true);
+    const startedAt = Date.now();
     try {
       const newUser = await registerUser({
         name: regName,
@@ -225,6 +257,11 @@ export default function AuthView({
         pin: regPin,
         faceDescriptor: capturedDescriptor,
       });
+
+      await waitForMinDelay(startedAt);
+      if (!isMountedRef.current) {
+        return;
+      }
 
       onAuthenticated({
         user: newUser,
@@ -237,7 +274,9 @@ export default function AuthView({
         err instanceof Error ? err.message : 'Unable to register account.'
       );
     } finally {
-      setIsSubmittingReg(false);
+      if (isMountedRef.current) {
+        setIsSubmittingReg(false);
+      }
     }
   };
 
@@ -246,8 +285,13 @@ export default function AuthView({
     setErrorMessage(null);
     setInfoMessage(null);
     setIsSubmittingPin(true);
+    const startedAt = Date.now();
     try {
       const user = await authenticateWithPin(pinEmail, pinValue);
+      await waitForMinDelay(startedAt);
+      if (!isMountedRef.current) {
+        return;
+      }
       onAuthenticated({
         user,
         method: 'pin',
@@ -258,7 +302,9 @@ export default function AuthView({
         err instanceof Error ? err.message : 'PIN authentication failed.'
       );
     } finally {
-      setIsSubmittingPin(false);
+      if (isMountedRef.current) {
+        setIsSubmittingPin(false);
+      }
     }
   };
 
@@ -521,13 +567,22 @@ export default function AuthView({
                             setErrorMessage(null);
                             setCameraActive(true);
                           }}
-                          disabled={!modelsReady}
+                          disabled={!modelsReady || isScanning}
                           className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-3 text-sm font-medium text-white transition-colors hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-blue-500 dark:hover:bg-blue-600 whitespace-nowrap"
                         >
-                          <ScanFace className="h-4.5 w-4.5" />
-                          {cameraActive
-                            ? 'Camera Active — Use Scanner to Verify'
-                            : 'Sign in with Face'}
+                          {isScanning ? (
+                            <>
+                              <Loader2 className="h-4.5 w-4.5 animate-spin" />
+                              Signing in...
+                            </>
+                          ) : (
+                            <>
+                              <ScanFace className="h-4.5 w-4.5" />
+                              {cameraActive
+                                ? 'Camera Active — Use Scanner to Verify'
+                                : 'Sign in with Face'}
+                            </>
+                          )}
                         </button>
                       </div>
 
