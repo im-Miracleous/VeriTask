@@ -3,6 +3,7 @@ import {
   ArrowUpDown,
   Check,
   DatabaseBackup,
+  FolderKanban,
   KeyRound,
   LogOut,
   Moon,
@@ -18,19 +19,31 @@ import {
 import { AnimatePresence, motion } from 'motion/react';
 import type {
   AuthSession,
+  ProjectItem,
   TaskFilter,
   TaskPriority,
   TaskSort,
   ThemeMode,
   TodoItem,
+  WorkspaceTab,
 } from '../types';
 import {
+  createProject,
   createTodo,
+  deleteProject,
   deleteTodo,
+  getProjectsByUser,
   getTodosByUser,
+  linkTasksToProject,
   toggleTodoComplete,
+  unlinkTaskFromProject,
+  updateProject,
+  updateProjectNotes,
   updateTodo,
 } from '../services/storage';
+import LinkTasksModal from './LinkTasksModal';
+import ProjectModal, { type ProjectFormValues } from './ProjectModal';
+import ProjectWorkspace from './ProjectWorkspace';
 import TaskModal, { type TaskFormValues } from './TaskModal';
 
 interface DashboardProps {
@@ -92,13 +105,34 @@ export default function Dashboard({
   onNotify,
   dataVersion,
 }: DashboardProps) {
+  const [workspaceTab, setWorkspaceTab] = useState<WorkspaceTab>('tasks');
   const [localRefresh, setLocalRefresh] = useState(0);
   const [filter, setFilter] = useState<TaskFilter>('all');
+  const [projectFilter, setProjectFilter] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [sortBy, setSortBy] = useState<TaskSort>('priority');
+
+  // Task Modal state
   const [modalOpen, setModalOpen] = useState(false);
   const [editingTask, setEditingTask] = useState<TodoItem | null>(null);
+  const [taskModalDefaults, setTaskModalDefaults] = useState<{
+    projectId?: string;
+    phaseId?: string;
+  }>({});
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+
+  // Project Workspace & Modal state
+  const [selectedProjectId, setSelectedProjectId] = useState<string | null>(
+    null
+  );
+  const [projectModalOpen, setProjectModalOpen] = useState(false);
+  const [editingProject, setEditingProject] = useState<ProjectItem | null>(
+    null
+  );
+  const [linkModalState, setLinkModalState] = useState<{
+    project: ProjectItem | null;
+    defaultPhaseId?: string;
+  }>({ project: null });
 
   const todayIso = getTodayIso();
 
@@ -107,6 +141,26 @@ export default function Dashboard({
     void dataVersion;
     return getTodosByUser(session.user.id);
   }, [session.user.id, localRefresh, dataVersion]);
+
+  const projects = useMemo(() => {
+    void localRefresh;
+    void dataVersion;
+    return getProjectsByUser(session.user.id);
+  }, [session.user.id, localRefresh, dataVersion]);
+
+  const projectLookup = useMemo(() => {
+    const map = new Map<
+      string,
+      { name: string; phases: Map<string, string> }
+    >();
+    for (const project of projects) {
+      map.set(project.id, {
+        name: project.name,
+        phases: new Map(project.phases.map((p) => [p.id, p.name])),
+      });
+    }
+    return map;
+  }, [projects]);
 
   const stats = useMemo(() => {
     const total = todos.length;
@@ -129,11 +183,27 @@ export default function Dashboard({
       if (filter === 'completed' && !todo.completed) return false;
       if (filter === 'today' && todo.dueDate !== todayIso) return false;
 
+      if (projectFilter === 'unlinked' && todo.projectId) return false;
+      if (
+        projectFilter !== 'all' &&
+        projectFilter !== 'unlinked' &&
+        todo.projectId !== projectFilter
+      ) {
+        return false;
+      }
+
       if (query) {
+        const projMeta = todo.projectId
+          ? projectLookup.get(todo.projectId)
+          : undefined;
+        const phaseName =
+          projMeta && todo.phaseId ? projMeta.phases.get(todo.phaseId) ?? '' : '';
         const haystack = [
           todo.title,
           todo.description,
           todo.priority,
+          projMeta?.name ?? '',
+          phaseName,
           ...todo.tags,
         ]
           .join(' ')
@@ -187,7 +257,7 @@ export default function Dashboard({
 
       return b.createdAt.localeCompare(a.createdAt);
     });
-  }, [todos, filter, searchQuery, sortBy, todayIso]);
+  }, [todos, filter, projectFilter, searchQuery, sortBy, todayIso, projectLookup]);
 
   const handleSaveTask = (values: TaskFormValues) => {
     if (editingTask) {
@@ -202,6 +272,7 @@ export default function Dashboard({
     }
     setModalOpen(false);
     setEditingTask(null);
+    setTaskModalDefaults({});
     setLocalRefresh((v) => v + 1);
   };
 
@@ -217,6 +288,68 @@ export default function Dashboard({
     onNotify('Task deleted.');
   };
 
+  const handleSaveProject = (values: ProjectFormValues) => {
+    if (editingProject) {
+      updateProject(session.user.id, editingProject.id, values);
+      onNotify('Project updated.');
+    } else {
+      const created = createProject({
+        userId: session.user.id,
+        ...values,
+      });
+      setSelectedProjectId(created.id);
+      onNotify('Project created.');
+    }
+    setProjectModalOpen(false);
+    setEditingProject(null);
+    setLocalRefresh((v) => v + 1);
+  };
+
+  const handleDeleteProject = (projectId: string) => {
+    deleteProject(session.user.id, projectId);
+    if (selectedProjectId === projectId) {
+      setSelectedProjectId(null);
+    }
+    if (projectFilter === projectId) {
+      setProjectFilter('all');
+    }
+    setLocalRefresh((v) => v + 1);
+    onNotify('Project deleted. Linked tasks were preserved in Tasks.');
+  };
+
+  const handleSaveProjectNotes = (projectId: string, notes: string) => {
+    updateProjectNotes(session.user.id, projectId, notes);
+    setLocalRefresh((v) => v + 1);
+  };
+
+  const handleLinkTasks = (todoIds: string[], phaseId?: string) => {
+    if (!linkModalState.project) {
+      return;
+    }
+    const count = linkTasksToProject(
+      session.user.id,
+      todoIds,
+      linkModalState.project.id,
+      phaseId
+    );
+    setLinkModalState({ project: null });
+    setLocalRefresh((v) => v + 1);
+    onNotify(
+      `Linked ${count} ${count === 1 ? 'task' : 'tasks'} to ${linkModalState.project.name}.`
+    );
+  };
+
+  const handleUnlinkTask = (todoId: string) => {
+    unlinkTaskFromProject(session.user.id, todoId);
+    setLocalRefresh((v) => v + 1);
+    onNotify('Task unlinked from project.');
+  };
+
+  const availableTodosToLink = useMemo(() => {
+    if (!linkModalState.project) return [];
+    return todos.filter((t) => t.projectId !== linkModalState.project?.id);
+  }, [todos, linkModalState.project]);
+
   const filterTabs: { id: TaskFilter; label: string; count: number }[] = [
     { id: 'all', label: 'All', count: stats.total },
     { id: 'active', label: 'Active', count: stats.pending },
@@ -229,13 +362,62 @@ export default function Dashboard({
       {/* Header Bar */}
       <header className="border-b border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-6 py-4">
-          <div className="flex items-center gap-3 whitespace-nowrap shrink-0">
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-900 text-white dark:bg-blue-500">
-              <ScanFace className="h-4.5 w-4.5" />
-            </span>
-            <span className="font-display text-lg font-bold tracking-tight text-slate-900 dark:text-slate-100">
-              VeriTask
-            </span>
+          <div className="flex items-center gap-7 whitespace-nowrap shrink-0">
+            <div className="flex items-center gap-3 whitespace-nowrap shrink-0">
+              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-900 text-white dark:bg-blue-500">
+                <ScanFace className="h-4.5 w-4.5" />
+              </span>
+              <span className="font-display text-lg font-bold tracking-tight text-slate-900 dark:text-slate-100">
+                VeriTask
+              </span>
+            </div>
+
+            {/* Clean Top Navigation Tabs (Tasks | Projects) */}
+            <nav
+              aria-label="Primary workspace navigation"
+              className="flex items-center gap-5"
+            >
+              {(
+                [
+                  { id: 'tasks', label: 'Tasks', count: stats.pending },
+                  { id: 'projects', label: 'Projects', count: projects.length },
+                ] as const
+              ).map((navItem) => {
+                const active = workspaceTab === navItem.id;
+                return (
+                  <button
+                    key={navItem.id}
+                    type="button"
+                    aria-current={active ? 'page' : undefined}
+                    onClick={() => {
+                      if (navItem.id === 'projects' && workspaceTab === 'projects') {
+                        setSelectedProjectId(null);
+                      }
+                      setWorkspaceTab(navItem.id);
+                    }}
+                    className={`relative py-1.5 text-sm font-medium transition-colors whitespace-nowrap shrink-0 ${
+                      active
+                        ? 'text-slate-900 dark:text-slate-100'
+                        : 'text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
+                    }`}
+                  >
+                    <span className="inline-flex items-center gap-1.5">
+                      <span>{navItem.label}</span>
+                      <span className="font-mono text-[11px] opacity-65 tabular-nums">
+                        {navItem.count}
+                      </span>
+                    </span>
+                    {active && (
+                      <motion.span
+                        layoutId="workspace-nav-underline"
+                        transition={{ duration: 0.18, ease: SWISS_EASE }}
+                        className="absolute inset-x-0 -bottom-[17px] h-0.5 bg-blue-600 dark:bg-blue-500"
+                      />
+                    )}
+                  </button>
+                );
+              })}
+            </nav>
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
@@ -319,29 +501,77 @@ export default function Dashboard({
       </header>
 
       <main className="mx-auto max-w-6xl px-6 py-8">
-        {/* Page Heading + Primary CTA */}
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
-              Task Workspace
-            </h1>
-            <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-              {session.user.email} · Stored locally in this browser
-            </p>
-          </div>
+        <AnimatePresence mode="wait">
+          {workspaceTab === 'projects' ? (
+            <ProjectWorkspace
+              key="workspace-projects"
+              userEmail={session.user.email}
+              projects={projects}
+              todos={todos}
+              selectedProjectId={selectedProjectId}
+              onSelectProject={(projectId) => setSelectedProjectId(projectId)}
+              onOpenNewProject={() => {
+                setEditingProject(null);
+                setProjectModalOpen(true);
+              }}
+              onEditProject={(project) => {
+                setEditingProject(project);
+                setProjectModalOpen(true);
+              }}
+              onDeleteProject={handleDeleteProject}
+              onSaveProjectNotes={handleSaveProjectNotes}
+              onOpenNewTaskForProject={(projectId, phaseId) => {
+                setEditingTask(null);
+                setTaskModalDefaults({ projectId, phaseId });
+                setModalOpen(true);
+              }}
+              onOpenLinkTasks={(project, defaultPhaseId) =>
+                setLinkModalState({ project, defaultPhaseId })
+              }
+              onEditTask={(todo) => {
+                setEditingTask(todo);
+                setTaskModalDefaults({});
+                setModalOpen(true);
+              }}
+              onToggleTask={handleToggleComplete}
+              onUnlinkTask={handleUnlinkTask}
+            />
+          ) : (
+            <motion.div
+              key="workspace-tasks"
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+              transition={{ duration: 0.18, ease: SWISS_EASE }}
+            >
+              {/* Page Heading + Primary CTA */}
+              <div className="flex flex-wrap items-end justify-between gap-4">
+                <div>
+                  <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
+                    Task Workspace
+                  </h1>
+                  <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+                    {session.user.email} · Stored locally in this browser
+                  </p>
+                </div>
 
-          <button
-            type="button"
-            onClick={() => {
-              setEditingTask(null);
-              setModalOpen(true);
-            }}
-            className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-blue-700 dark:bg-blue-500 dark:hover:bg-blue-600 whitespace-nowrap shrink-0"
-          >
-            <Plus className="h-4 w-4" />
-            New Task
-          </button>
-        </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEditingTask(null);
+                    setTaskModalDefaults(
+                      projectFilter !== 'all' && projectFilter !== 'unlinked'
+                        ? { projectId: projectFilter }
+                        : {}
+                    );
+                    setModalOpen(true);
+                  }}
+                  className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-blue-700 dark:bg-blue-500 dark:hover:bg-blue-600 whitespace-nowrap shrink-0"
+                >
+                  <Plus className="h-4 w-4" />
+                  New Task
+                </button>
+              </div>
 
         {/* 4-Column Summary Stat Strip (Single-Elevation Swiss Hairline Grid) */}
         <section
@@ -473,6 +703,26 @@ export default function Dashboard({
               )}
             </div>
 
+            {projects.length > 0 && (
+              <div className="relative flex items-center">
+                <FolderKanban className="pointer-events-none absolute left-3 h-3.5 w-3.5 text-slate-400" />
+                <select
+                  value={projectFilter}
+                  onChange={(e) => setProjectFilter(e.target.value)}
+                  aria-label="Filter tasks by project"
+                  className="w-full appearance-none rounded-lg border border-slate-200 bg-white py-2 pl-8 pr-8 text-xs font-medium text-slate-700 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 sm:w-auto sm:max-w-[190px]"
+                >
+                  <option value="all">Project: All</option>
+                  <option value="unlinked">Project: Standalone</option>
+                  {projects.map((project) => (
+                    <option key={project.id} value={project.id}>
+                      {project.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+
             <div className="relative flex items-center">
               <ArrowUpDown className="pointer-events-none absolute left-3 h-3.5 w-3.5 text-slate-400" />
               <select
@@ -530,6 +780,7 @@ export default function Dashboard({
                     type="button"
                     onClick={() => {
                       setFilter('all');
+                      setProjectFilter('all');
                       setSearchQuery('');
                     }}
                     className="rounded-lg border border-slate-200 bg-white px-4 py-2 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700 whitespace-nowrap"
@@ -659,6 +910,31 @@ export default function Dashboard({
                               </>
                             )}
 
+                            {todo.projectId &&
+                              projectLookup.has(todo.projectId) && (
+                                <>
+                                  <span aria-hidden="true">·</span>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setSelectedProjectId(
+                                        todo.projectId ?? null
+                                      );
+                                      setWorkspaceTab('projects');
+                                    }}
+                                    className="font-medium text-blue-600 transition-colors hover:underline dark:text-blue-400"
+                                  >
+                                    {projectLookup.get(todo.projectId)?.name}
+                                    {todo.phaseId &&
+                                    projectLookup
+                                      .get(todo.projectId)
+                                      ?.phases.has(todo.phaseId)
+                                      ? ` / ${projectLookup.get(todo.projectId)?.phases.get(todo.phaseId)}`
+                                      : ''}
+                                  </button>
+                                </>
+                              )}
+
                             {todo.tags.length > 0 && (
                               <>
                                 <span aria-hidden="true">·</span>
@@ -735,16 +1011,43 @@ export default function Dashboard({
             </ul>
           )}
         </section>
+            </motion.div>
+          )}
+        </AnimatePresence>
       </main>
 
       <TaskModal
         isOpen={modalOpen}
         editingTask={editingTask}
+        projects={projects}
+        defaultProjectId={taskModalDefaults.projectId}
+        defaultPhaseId={taskModalDefaults.phaseId}
         onClose={() => {
           setModalOpen(false);
           setEditingTask(null);
+          setTaskModalDefaults({});
         }}
         onSave={handleSaveTask}
+      />
+
+      <ProjectModal
+        isOpen={projectModalOpen}
+        editingProject={editingProject}
+        onClose={() => {
+          setProjectModalOpen(false);
+          setEditingProject(null);
+        }}
+        onSave={handleSaveProject}
+      />
+
+      <LinkTasksModal
+        isOpen={Boolean(linkModalState.project)}
+        project={linkModalState.project}
+        allProjects={projects}
+        availableTodos={availableTodosToLink}
+        defaultPhaseId={linkModalState.defaultPhaseId}
+        onClose={() => setLinkModalState({ project: null })}
+        onLink={handleLinkTasks}
       />
     </div>
   );

@@ -6,6 +6,10 @@ export type TaskFilter = 'all' | 'active' | 'completed' | 'today';
 
 export type TaskSort = 'priority' | 'dueDate' | 'createdAt';
 
+export type ProjectFilter = 'all' | 'active' | 'completed' | 'atRisk';
+
+export type WorkspaceTab = 'tasks' | 'projects';
+
 export type AuthMethod = 'face' | 'pin';
 
 export type ThemeMode = 'light' | 'dark';
@@ -21,6 +25,27 @@ export interface UserAccount {
   lastLoginAt: string;
 }
 
+export interface ProjectPhase {
+  id: string;
+  name: string;
+  startDate: string; // YYYY-MM-DD
+  startTime?: string; // HH:MM (24-hour) or empty string
+  endDate: string; // YYYY-MM-DD
+  endTime?: string; // HH:MM (24-hour) or empty string
+  order: number;
+}
+
+export interface ProjectItem {
+  id: string;
+  userId: string;
+  name: string;
+  description: string;
+  notes: string;
+  phases: ProjectPhase[];
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface TodoItem {
   id: string;
   userId: string;
@@ -31,6 +56,8 @@ export interface TodoItem {
   priority: TaskPriority;
   tags: TaskTag[];
   completed: boolean;
+  projectId?: string;
+  phaseId?: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -62,6 +89,7 @@ export interface PlainBackupPayload {
   exportedAt: string;
   user: UserAccount;
   todos: TodoItem[];
+  projects?: ProjectItem[];
 }
 
 export interface EncryptedBackupPayload {

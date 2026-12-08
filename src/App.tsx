@@ -77,7 +77,7 @@ export default function App() {
       });
     }
     setToastMessage(
-      `Restored ${result.user.name} with ${result.importedTaskCount} tasks.`
+      `Restored ${result.user.name} with ${result.importedProjectCount} projects and ${result.importedTaskCount} tasks.`
     );
   };
 

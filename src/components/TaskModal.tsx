@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Check, Clock, X } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
-import type { TaskPriority, TaskTag, TodoItem } from '../types';
+import type { ProjectItem, TaskPriority, TaskTag, TodoItem } from '../types';
 
 export interface TaskFormValues {
   title: string;
@@ -10,11 +10,16 @@ export interface TaskFormValues {
   dueTime: string;
   priority: TaskPriority;
   tags: TaskTag[];
+  projectId?: string;
+  phaseId?: string;
 }
 
 interface TaskModalProps {
   isOpen: boolean;
   editingTask: TodoItem | null;
+  projects: ProjectItem[];
+  defaultProjectId?: string;
+  defaultPhaseId?: string;
   onClose: () => void;
   onSave: (values: TaskFormValues) => void;
 }
@@ -31,6 +36,9 @@ const SWISS_EASE = [0.16, 1, 0.3, 1] as const;
 export default function TaskModal({
   isOpen,
   editingTask,
+  projects,
+  defaultProjectId,
+  defaultPhaseId,
   onClose,
   onSave,
 }: TaskModalProps) {
@@ -41,6 +49,8 @@ export default function TaskModal({
   const [dueTime, setDueTime] = useState('09:00');
   const [priority, setPriority] = useState<TaskPriority>('medium');
   const [tags, setTags] = useState<TaskTag[]>([]);
+  const [projectId, setProjectId] = useState('');
+  const [phaseId, setPhaseId] = useState('');
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -56,6 +66,8 @@ export default function TaskModal({
       setDueTime(editingTask.dueTime || '09:00');
       setPriority(editingTask.priority);
       setTags(editingTask.tags);
+      setProjectId(editingTask.projectId || '');
+      setPhaseId(editingTask.phaseId || '');
     } else {
       setTitle('');
       setDescription('');
@@ -64,9 +76,13 @@ export default function TaskModal({
       setDueTime('09:00');
       setPriority('medium');
       setTags([]);
+      setProjectId(defaultProjectId || '');
+      setPhaseId(defaultProjectId ? defaultPhaseId || '' : '');
     }
     setError(null);
-  }, [isOpen, editingTask]);
+  }, [isOpen, editingTask, defaultProjectId, defaultPhaseId]);
+
+  const selectedProject = projects.find((p) => p.id === projectId) ?? null;
 
   useEffect(() => {
     if (!isOpen) {
@@ -100,6 +116,8 @@ export default function TaskModal({
       dueTime: includeTime ? dueTime : '',
       priority,
       tags,
+      projectId: projectId || undefined,
+      phaseId: projectId && phaseId ? phaseId : undefined,
     });
   };
 
@@ -128,7 +146,7 @@ export default function TaskModal({
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.97, y: 8 }}
             transition={{ duration: 0.2, ease: SWISS_EASE }}
-            className="w-full max-w-lg rounded-xl border border-slate-200 bg-white shadow-xl dark:border-slate-800 dark:bg-slate-900"
+            className="flex max-h-[90vh] w-full max-w-lg flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl dark:border-slate-800 dark:bg-slate-900"
           >
             <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4 dark:border-slate-800">
               <h2
@@ -147,7 +165,10 @@ export default function TaskModal({
               </button>
             </div>
 
-            <form onSubmit={handleSubmit} className="space-y-4 p-6">
+            <form
+              onSubmit={handleSubmit}
+              className="min-h-0 flex-1 space-y-4 overflow-y-auto p-6"
+            >
               <AnimatePresence>
                 {error && (
                   <motion.p
@@ -350,6 +371,73 @@ export default function TaskModal({
                   })}
                 </div>
               </div>
+
+              {projects.length > 0 && (
+                <div className="grid grid-cols-1 gap-3 border-t border-slate-200 pt-4 sm:grid-cols-2 dark:border-slate-800">
+                  <div>
+                    <label
+                      htmlFor="task-project"
+                      className="block text-xs font-medium text-slate-700 dark:text-slate-300"
+                    >
+                      Linked Project{' '}
+                      <span className="font-normal text-slate-400">
+                        (optional)
+                      </span>
+                    </label>
+                    <select
+                      id="task-project"
+                      value={projectId}
+                      onChange={(e) => {
+                        const nextProjId = e.target.value;
+                        setProjectId(nextProjId);
+                        setPhaseId('');
+                      }}
+                      className="mt-1.5 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+                    >
+                      <option value="">None (Standalone task)</option>
+                      {projects.map((project) => (
+                        <option key={project.id} value={project.id}>
+                          {project.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="task-phase"
+                      className="block text-xs font-medium text-slate-700 dark:text-slate-300"
+                    >
+                      Project Phase{' '}
+                      <span className="font-normal text-slate-400">
+                        (optional)
+                      </span>
+                    </label>
+                    <select
+                      id="task-phase"
+                      value={phaseId}
+                      disabled={
+                        !selectedProject || selectedProject.phases.length === 0
+                      }
+                      onChange={(e) => setPhaseId(e.target.value)}
+                      className="mt-1.5 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+                    >
+                      <option value="">
+                        {!selectedProject
+                          ? 'Select a project first'
+                          : selectedProject.phases.length === 0
+                            ? 'No phases in project'
+                            : 'Project-wide (No phase)'}
+                      </option>
+                      {selectedProject?.phases.map((phase) => (
+                        <option key={phase.id} value={phase.id}>
+                          {phase.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+              )}
 
               <div className="flex items-center justify-end gap-2.5 border-t border-slate-200 pt-4 dark:border-slate-800">
                 <button

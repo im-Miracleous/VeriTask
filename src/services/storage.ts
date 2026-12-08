@@ -2,6 +2,8 @@ import type {
   BackupFileEnvelope,
   EncryptedBackupPayload,
   PlainBackupPayload,
+  ProjectItem,
+  ProjectPhase,
   TaskPriority,
   TaskTag,
   ThemeMode,
@@ -18,6 +20,7 @@ import {
 
 const USERS_STORAGE_KEY = 'veritask_users_v1';
 const TODOS_STORAGE_KEY = 'veritask_todos_v1';
+const PROJECTS_STORAGE_KEY = 'veritask_projects_v1';
 const THEME_STORAGE_KEY = 'veritask_theme_v1';
 
 const VALID_PRIORITIES: ReadonlySet<TaskPriority> = new Set([
@@ -114,6 +117,10 @@ function validateTodoItem(raw: unknown, userId: string): TodoItem {
   const dueDate = /^\d{4}-\d{2}-\d{2}$/.test(dueDateRaw) ? dueDateRaw : '';
   const dueTimeRaw = sanitizeString(raw.dueTime, 8);
   const dueTime = /^([01]\d|2[0-3]):[0-5]\d$/.test(dueTimeRaw) ? dueTimeRaw : '';
+  const projectId = sanitizeString(raw.projectId, 128) || undefined;
+  const phaseId = projectId
+    ? sanitizeString(raw.phaseId, 128) || undefined
+    : undefined;
   const now = new Date().toISOString();
 
   return {
@@ -126,6 +133,96 @@ function validateTodoItem(raw: unknown, userId: string): TodoItem {
     priority,
     tags,
     completed: Boolean(raw.completed),
+    projectId,
+    phaseId,
+    createdAt: sanitizeString(raw.createdAt, 64) || now,
+    updatedAt: sanitizeString(raw.updatedAt, 64) || now,
+  };
+}
+
+function validateProjectPhase(raw: unknown, fallbackOrder: number): ProjectPhase {
+  if (!isRecord(raw)) {
+    throw new Error('Invalid project phase entry.');
+  }
+
+  const name = sanitizeString(raw.name, 140);
+  if (!name) {
+    throw new Error('Each project phase must have a name.');
+  }
+
+  const startDateRaw = sanitizeString(raw.startDate, 16);
+  const endDateRaw = sanitizeString(raw.endDate, 16);
+  const startTimeRaw = sanitizeString(raw.startTime, 8);
+  const endTimeRaw = sanitizeString(raw.endTime, 8);
+  const isValidStart = /^\d{4}-\d{2}-\d{2}$/.test(startDateRaw);
+  const isValidEnd = /^\d{4}-\d{2}-\d{2}$/.test(endDateRaw);
+
+  if (!isValidStart || !isValidEnd) {
+    throw new Error(`Phase "${name}" requires valid start and end dates.`);
+  }
+  if (endDateRaw < startDateRaw) {
+    throw new Error(
+      `Phase "${name}" end date cannot be earlier than its start date.`
+    );
+  }
+
+  const startTime = /^([01]\d|2[0-3]):[0-5]\d$/.test(startTimeRaw)
+    ? startTimeRaw
+    : '';
+  const endTime = /^([01]\d|2[0-3]):[0-5]\d$/.test(endTimeRaw) ? endTimeRaw : '';
+
+  if (
+    startDateRaw === endDateRaw &&
+    startTime &&
+    endTime &&
+    endTime < startTime
+  ) {
+    throw new Error(
+      `Phase "${name}" end time cannot be earlier than its start time on the same day.`
+    );
+  }
+
+  const order =
+    typeof raw.order === 'number' && Number.isFinite(raw.order)
+      ? Math.max(0, Math.floor(raw.order))
+      : fallbackOrder;
+
+  return {
+    id: sanitizeString(raw.id, 128) || generateId(),
+    name,
+    startDate: startDateRaw,
+    startTime,
+    endDate: endDateRaw,
+    endTime,
+    order,
+  };
+}
+
+function validateProjectItem(raw: unknown, userId: string): ProjectItem {
+  if (!isRecord(raw)) {
+    throw new Error('Invalid project entry in backup.');
+  }
+
+  const name = sanitizeString(raw.name, 160);
+  if (!name) {
+    throw new Error('Backup contains a project without a name.');
+  }
+
+  const rawPhases = Array.isArray(raw.phases) ? raw.phases : [];
+  const phases: ProjectPhase[] = rawPhases
+    .map((phase, idx) => validateProjectPhase(phase, idx))
+    .sort((a, b) => a.order - b.order)
+    .map((phase, idx) => ({ ...phase, order: idx }));
+
+  const now = new Date().toISOString();
+
+  return {
+    id: sanitizeString(raw.id, 128) || generateId(),
+    userId,
+    name,
+    description: sanitizeString(raw.description, 1000),
+    notes: sanitizeString(raw.notes, 10000),
+    phases,
     createdAt: sanitizeString(raw.createdAt, 64) || now,
     updatedAt: sanitizeString(raw.updatedAt, 64) || now,
   };
@@ -274,6 +371,8 @@ export interface CreateTodoInput {
   dueTime?: string;
   priority: TaskPriority;
   tags: TaskTag[];
+  projectId?: string;
+  phaseId?: string;
 }
 
 export function createTodo(input: CreateTodoInput): TodoItem {
@@ -284,6 +383,10 @@ export function createTodo(input: CreateTodoInput): TodoItem {
 
   const dueTimeRaw = sanitizeString(input.dueTime, 8);
   const dueTime = /^([01]\d|2[0-3]):[0-5]\d$/.test(dueTimeRaw) ? dueTimeRaw : '';
+  const projectId = sanitizeString(input.projectId, 128) || undefined;
+  const phaseId = projectId
+    ? sanitizeString(input.phaseId, 128) || undefined
+    : undefined;
 
   const now = new Date().toISOString();
   const newTodo: TodoItem = {
@@ -298,6 +401,8 @@ export function createTodo(input: CreateTodoInput): TodoItem {
       new Set(input.tags.filter((tag) => VALID_TAGS.has(tag)))
     ),
     completed: false,
+    projectId,
+    phaseId,
     createdAt: now,
     updatedAt: now,
   };
@@ -315,6 +420,8 @@ export interface UpdateTodoInput {
   priority: TaskPriority;
   tags: TaskTag[];
   completed?: boolean;
+  projectId?: string;
+  phaseId?: string;
 }
 
 export function updateTodo(
@@ -336,6 +443,16 @@ export function updateTodo(
 
   const next = all.map((item) => {
     if (item.id === todoId && item.userId === userId) {
+      const nextProjectId =
+        'projectId' in patch
+          ? sanitizeString(patch.projectId, 128) || undefined
+          : item.projectId;
+      const nextPhaseId = !nextProjectId
+        ? undefined
+        : 'phaseId' in patch
+          ? sanitizeString(patch.phaseId, 128) || undefined
+          : item.phaseId;
+
       updated = {
         ...item,
         title,
@@ -352,6 +469,8 @@ export function updateTodo(
           typeof patch.completed === 'boolean'
             ? patch.completed
             : item.completed,
+        projectId: nextProjectId,
+        phaseId: nextPhaseId,
         updatedAt: now,
       };
       return updated;
@@ -400,11 +519,282 @@ export function deleteTodo(userId: string, todoId: string): void {
   writeJsonArray(TODOS_STORAGE_KEY, next);
 }
 
+// ---------------------------------------------------------------------------
+// Project & Phase Persistence
+// ---------------------------------------------------------------------------
+
+export function getAllProjects(): ProjectItem[] {
+  return readJsonArray<ProjectItem>(PROJECTS_STORAGE_KEY);
+}
+
+export function getProjectsByUser(userId: string): ProjectItem[] {
+  return getAllProjects().filter((project) => project.userId === userId);
+}
+
+export interface ProjectPhaseInput {
+  id?: string;
+  name: string;
+  startDate: string;
+  startTime?: string;
+  endDate: string;
+  endTime?: string;
+}
+
+export interface CreateProjectInput {
+  userId: string;
+  name: string;
+  description: string;
+  notes?: string;
+  phases: ProjectPhaseInput[];
+}
+
+export function createProject(input: CreateProjectInput): ProjectItem {
+  const name = sanitizeString(input.name, 160);
+  if (!name) {
+    throw new Error('Project name is required.');
+  }
+
+  const phases: ProjectPhase[] = input.phases.map((phase, idx) =>
+    validateProjectPhase(
+      {
+        id: phase.id || generateId(),
+        name: phase.name,
+        startDate: phase.startDate,
+        startTime: phase.startTime,
+        endDate: phase.endDate,
+        endTime: phase.endTime,
+        order: idx,
+      },
+      idx
+    )
+  );
+
+  const now = new Date().toISOString();
+  const newProject: ProjectItem = {
+    id: generateId(),
+    userId: input.userId,
+    name,
+    description: sanitizeString(input.description, 1000),
+    notes: sanitizeString(input.notes, 10000),
+    phases,
+    createdAt: now,
+    updatedAt: now,
+  };
+
+  const all = getAllProjects();
+  writeJsonArray(PROJECTS_STORAGE_KEY, [newProject, ...all]);
+  return newProject;
+}
+
+export interface UpdateProjectInput {
+  name: string;
+  description: string;
+  notes?: string;
+  phases: ProjectPhaseInput[];
+}
+
+export function updateProject(
+  userId: string,
+  projectId: string,
+  patch: UpdateProjectInput
+): ProjectItem {
+  const name = sanitizeString(patch.name, 160);
+  if (!name) {
+    throw new Error('Project name is required.');
+  }
+
+  const phases: ProjectPhase[] = patch.phases.map((phase, idx) =>
+    validateProjectPhase(
+      {
+        id: phase.id || generateId(),
+        name: phase.name,
+        startDate: phase.startDate,
+        startTime: phase.startTime,
+        endDate: phase.endDate,
+        endTime: phase.endTime,
+        order: idx,
+      },
+      idx
+    )
+  );
+
+  const validPhaseIds = new Set(phases.map((p) => p.id));
+  const all = getAllProjects();
+  let updated: ProjectItem | undefined;
+  const now = new Date().toISOString();
+
+  const next = all.map((project) => {
+    if (project.id === projectId && project.userId === userId) {
+      updated = {
+        ...project,
+        name,
+        description: sanitizeString(patch.description, 1000),
+        notes:
+          typeof patch.notes === 'string'
+            ? sanitizeString(patch.notes, 10000)
+            : project.notes,
+        phases,
+        updatedAt: now,
+      };
+      return updated;
+    }
+    return project;
+  });
+
+  if (!updated) {
+    throw new Error('Project not found.');
+  }
+
+  writeJsonArray(PROJECTS_STORAGE_KEY, next);
+
+  // Safely clear phaseId on linked tasks if their phase was removed
+  const allTodos = getAllTodos();
+  let todosChanged = false;
+  const nextTodos = allTodos.map((todo) => {
+    if (
+      todo.userId === userId &&
+      todo.projectId === projectId &&
+      todo.phaseId &&
+      !validPhaseIds.has(todo.phaseId)
+    ) {
+      todosChanged = true;
+      return {
+        ...todo,
+        phaseId: undefined,
+        updatedAt: now,
+      };
+    }
+    return todo;
+  });
+
+  if (todosChanged) {
+    writeJsonArray(TODOS_STORAGE_KEY, nextTodos);
+  }
+
+  return updated;
+}
+
+export function updateProjectNotes(
+  userId: string,
+  projectId: string,
+  notes: string
+): ProjectItem {
+  const all = getAllProjects();
+  let updated: ProjectItem | undefined;
+  const now = new Date().toISOString();
+
+  const next = all.map((project) => {
+    if (project.id === projectId && project.userId === userId) {
+      updated = {
+        ...project,
+        notes: sanitizeString(notes, 10000),
+        updatedAt: now,
+      };
+      return updated;
+    }
+    return project;
+  });
+
+  if (!updated) {
+    throw new Error('Project not found.');
+  }
+
+  writeJsonArray(PROJECTS_STORAGE_KEY, next);
+  return updated;
+}
+
+export function deleteProject(userId: string, projectId: string): void {
+  const allProjects = getAllProjects();
+  const nextProjects = allProjects.filter(
+    (project) => !(project.id === projectId && project.userId === userId)
+  );
+  writeJsonArray(PROJECTS_STORAGE_KEY, nextProjects);
+
+  // Safe cascading: unlink tasks instead of deleting them
+  const now = new Date().toISOString();
+  const allTodos = getAllTodos();
+  let changed = false;
+  const nextTodos = allTodos.map((todo) => {
+    if (todo.userId === userId && todo.projectId === projectId) {
+      changed = true;
+      return {
+        ...todo,
+        projectId: undefined,
+        phaseId: undefined,
+        updatedAt: now,
+      };
+    }
+    return todo;
+  });
+  if (changed) {
+    writeJsonArray(TODOS_STORAGE_KEY, nextTodos);
+  }
+}
+
+export function linkTasksToProject(
+  userId: string,
+  todoIds: string[],
+  projectId: string,
+  phaseId?: string
+): number {
+  const idSet = new Set(todoIds);
+  if (idSet.size === 0) {
+    return 0;
+  }
+
+  const now = new Date().toISOString();
+  const normalizedPhaseId = sanitizeString(phaseId, 128) || undefined;
+  const allTodos = getAllTodos();
+  let linkedCount = 0;
+
+  const nextTodos = allTodos.map((todo) => {
+    if (todo.userId === userId && idSet.has(todo.id)) {
+      linkedCount += 1;
+      return {
+        ...todo,
+        projectId,
+        phaseId: normalizedPhaseId,
+        updatedAt: now,
+      };
+    }
+    return todo;
+  });
+
+  if (linkedCount > 0) {
+    writeJsonArray(TODOS_STORAGE_KEY, nextTodos);
+  }
+  return linkedCount;
+}
+
+export function unlinkTaskFromProject(userId: string, todoId: string): void {
+  const now = new Date().toISOString();
+  const allTodos = getAllTodos();
+  let changed = false;
+
+  const nextTodos = allTodos.map((todo) => {
+    if (todo.userId === userId && todo.id === todoId) {
+      changed = true;
+      return {
+        ...todo,
+        projectId: undefined,
+        phaseId: undefined,
+        updatedAt: now,
+      };
+    }
+    return todo;
+  });
+
+  if (changed) {
+    writeJsonArray(TODOS_STORAGE_KEY, nextTodos);
+  }
+}
+
 export interface BackupInspection {
   isEncrypted: boolean;
   exportedAt: string;
   emailPreview?: string;
   taskCountPreview?: number;
+  projectCountPreview?: number;
 }
 
 export function inspectBackupFile(rawText: string): BackupInspection {
@@ -430,12 +820,14 @@ export function inspectBackupFile(rawText: string): BackupInspection {
 
   const user = isRecord(parsed.user) ? parsed.user : null;
   const todos = Array.isArray(parsed.todos) ? parsed.todos : [];
+  const projects = Array.isArray(parsed.projects) ? parsed.projects : [];
 
   return {
     isEncrypted: false,
     exportedAt: sanitizeString(parsed.exportedAt, 64),
     emailPreview: user ? sanitizeString(user.email, 180) : undefined,
     taskCountPreview: todos.length,
+    projectCountPreview: projects.length,
   };
 }
 
@@ -448,6 +840,7 @@ export async function exportAccountBackup(
     throw new Error('Active account could not be found for backup.');
   }
   const todos = getTodosByUser(userId);
+  const projects = getProjectsByUser(userId);
 
   const plainPayload: PlainBackupPayload = {
     format: 'veritask-backup',
@@ -456,6 +849,7 @@ export async function exportAccountBackup(
     exportedAt: new Date().toISOString(),
     user,
     todos,
+    projects,
   };
 
   if (options?.encrypt) {
@@ -470,6 +864,7 @@ export async function exportAccountBackup(
 export interface ImportBackupResult {
   user: UserAccount;
   importedTaskCount: number;
+  importedProjectCount: number;
   replacedExisting: boolean;
 }
 
@@ -506,6 +901,7 @@ export async function importAccountBackup(
 
   const validatedUser = validateUserAccount(plainData.user);
   const rawTodos = Array.isArray(plainData.todos) ? plainData.todos : [];
+  const rawProjects = Array.isArray(plainData.projects) ? plainData.projects : [];
 
   const users = getUsers();
   const existingUser = users.find(
@@ -518,9 +914,30 @@ export async function importAccountBackup(
     id: finalUserId,
   };
 
-  const validatedTodos = rawTodos.map((item) =>
-    validateTodoItem(item, finalUserId)
+  const validatedProjects = rawProjects.map((item) =>
+    validateProjectItem(item, finalUserId)
   );
+  const validProjectMap = new Map(
+    validatedProjects.map((project) => [
+      project.id,
+      new Set(project.phases.map((p) => p.id)),
+    ])
+  );
+
+  const validatedTodos = rawTodos.map((item) => {
+    const validated = validateTodoItem(item, finalUserId);
+    if (validated.projectId && !validProjectMap.has(validated.projectId)) {
+      return { ...validated, projectId: undefined, phaseId: undefined };
+    }
+    if (
+      validated.projectId &&
+      validated.phaseId &&
+      !validProjectMap.get(validated.projectId)?.has(validated.phaseId)
+    ) {
+      return { ...validated, phaseId: undefined };
+    }
+    return validated;
+  });
 
   const nextUsers = existingUser
     ? users.map((u) => (u.id === existingUser.id ? mergedUser : u))
@@ -529,13 +946,21 @@ export async function importAccountBackup(
   const otherUsersTodos = getAllTodos().filter(
     (t) => t.userId !== finalUserId
   );
+  const otherUsersProjects = getAllProjects().filter(
+    (p) => p.userId !== finalUserId
+  );
 
   writeJsonArray(USERS_STORAGE_KEY, nextUsers);
   writeJsonArray(TODOS_STORAGE_KEY, [...validatedTodos, ...otherUsersTodos]);
+  writeJsonArray(PROJECTS_STORAGE_KEY, [
+    ...validatedProjects,
+    ...otherUsersProjects,
+  ]);
 
   return {
     user: mergedUser,
     importedTaskCount: validatedTodos.length,
+    importedProjectCount: validatedProjects.length,
     replacedExisting: Boolean(existingUser),
   };
 }

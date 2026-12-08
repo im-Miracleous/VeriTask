@@ -111,7 +111,7 @@ export default function BackupRestoreModal({
       setSuccess(
         encryptExport
           ? 'Encrypted AES-256-GCM backup downloaded. Keep your passphrase safe.'
-          : 'Plain JSON backup downloaded with your profile, 128D face vector, and tasks.'
+          : 'Plain JSON backup downloaded with your profile, 128D face vector, projects, and tasks.'
       );
       setExportPassphrase('');
     } catch (err) {
@@ -165,7 +165,7 @@ export default function BackupRestoreModal({
         inspection.isEncrypted ? importPassphrase : undefined
       );
       setSuccess(
-        `Restored ${result.user.name} (${result.importedTaskCount} tasks) into local browser storage.`
+        `Restored ${result.user.name} (${result.importedProjectCount} projects, ${result.importedTaskCount} tasks) into local browser storage.`
       );
       setImportPassphrase('');
       onRestored(result);
@@ -214,7 +214,7 @@ export default function BackupRestoreModal({
                   Backup & Restore Account
                 </h2>
                 <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-                  Portable profile, 128D face vector, and tasks
+                  Portable profile, 128D face vector, projects, and tasks
                 </p>
               </div>
               <button
@@ -449,6 +449,10 @@ export default function BackupRestoreModal({
                           {!inspection.isEncrypted && inspection.emailPreview && (
                             <p className="mt-1 text-slate-600 dark:text-slate-400">
                               Account: {inspection.emailPreview} ·{' '}
+                              <span className="font-mono tabular-nums">
+                                {inspection.projectCountPreview ?? 0}
+                              </span>{' '}
+                              projects ·{' '}
                               <span className="font-mono tabular-nums">
                                 {inspection.taskCountPreview ?? 0}
                               </span>{' '}
