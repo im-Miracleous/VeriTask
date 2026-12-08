@@ -291,9 +291,9 @@ export default function WebcamScanner({
   }
 
   return (
-    <div className="flex h-full flex-col justify-between rounded-xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900">
-      <div className="flex items-center justify-between gap-4 pb-4">
-        <div>
+    <div className="flex h-full flex-col justify-between rounded-xl border border-slate-200 bg-white p-4 sm:p-6 dark:border-slate-800 dark:bg-slate-900">
+      <div className="flex items-center justify-between gap-3 pb-4">
+        <div className="min-w-0">
           <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100">
             On-Device Biometric Scanner
           </h3>
@@ -314,11 +314,17 @@ export default function WebcamScanner({
       </div>
 
       {/* Camera Viewport Area */}
-      <div className="relative aspect-[4/3] w-full overflow-hidden rounded-lg border border-slate-200 bg-slate-950 dark:border-slate-800">
+      <div
+        className={`relative w-full overflow-hidden rounded-lg border border-slate-200 bg-slate-950 dark:border-slate-800 ${
+          isActive && cameraState !== 'error'
+            ? 'aspect-[4/3]'
+            : 'flex min-h-[260px] flex-col sm:aspect-[4/3]'
+        }`}
+      >
         {!isActive ? (
-          <div className="flex h-full flex-col items-center justify-center bg-slate-50 px-6 text-center dark:bg-slate-950/90">
-            <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-lg border border-slate-200 bg-white text-blue-600 dark:border-slate-800 dark:bg-slate-900 dark:text-blue-400">
-              <ShieldCheck className="h-6 w-6" />
+          <div className="flex flex-1 flex-col items-center justify-center bg-slate-50 px-4 py-6 text-center sm:px-6 sm:py-8 dark:bg-slate-950/90">
+            <div className="mb-3.5 flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white text-blue-600 sm:mb-4 sm:h-12 sm:w-12 dark:border-slate-800 dark:bg-slate-900 dark:text-blue-400">
+              <ShieldCheck className="h-5 w-5 sm:h-6 sm:w-6" />
             </div>
             <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">
               All facial data stays 100% on your device
@@ -331,15 +337,15 @@ export default function WebcamScanner({
               type="button"
               onClick={onRequestCamera}
               disabled={!modelsReady}
-              className="mt-5 inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-blue-500 dark:hover:bg-blue-600 whitespace-nowrap shrink-0"
+              className="mt-4 inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-xs font-medium text-white transition-colors hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50 sm:mt-5 sm:text-sm dark:bg-blue-500 dark:hover:bg-blue-600 whitespace-nowrap shrink-0"
             >
               <Camera className="h-4 w-4" />
               {modelsReady ? 'Allow Camera & Start Guide' : 'Loading Models...'}
             </button>
           </div>
         ) : cameraState === 'error' ? (
-          <div className="flex h-full flex-col items-center justify-center bg-slate-950 px-6 text-center">
-            <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-lg border border-red-900/60 bg-red-950/50 text-red-400">
+          <div className="flex flex-1 flex-col items-center justify-center bg-slate-950 px-4 py-6 text-center sm:px-6 sm:py-8">
+            <div className="mb-3 flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-red-900/60 bg-red-950/50 text-red-400">
               <AlertTriangle className="h-5 w-5" />
             </div>
             <p className="text-sm font-semibold text-slate-100">

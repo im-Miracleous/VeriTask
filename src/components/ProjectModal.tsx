@@ -261,7 +261,7 @@ export default function ProjectModal({
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: 0.16, ease: SWISS_EASE }}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4 backdrop-blur-[2px]"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-3 backdrop-blur-[2px] sm:p-4"
           role="dialog"
           aria-modal="true"
           aria-labelledby="project-modal-title"
@@ -277,9 +277,9 @@ export default function ProjectModal({
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.97, y: 8 }}
             transition={{ duration: 0.2, ease: SWISS_EASE }}
-            className="flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl dark:border-slate-800 dark:bg-slate-900"
+            className="flex max-h-[92vh] w-full max-w-2xl flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl dark:border-slate-800 dark:bg-slate-900"
           >
-            <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4 dark:border-slate-800">
+            <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3.5 sm:px-6 sm:py-4 dark:border-slate-800">
               <div>
                 <h2
                   id="project-modal-title"
@@ -305,7 +305,7 @@ export default function ProjectModal({
               onSubmit={handleSubmit}
               className="flex min-h-0 flex-1 flex-col"
             >
-              <div className="min-h-0 flex-1 space-y-5 overflow-y-auto p-6">
+              <div className="min-h-0 flex-1 space-y-5 overflow-y-auto p-4 sm:p-6">
                 <AnimatePresence>
                   {error && (
                     <motion.p
@@ -484,7 +484,7 @@ export default function ProjectModal({
                             </div>
                           </div>
 
-                          <div className="mt-2.5 grid grid-cols-1 gap-3 pl-8 sm:grid-cols-2">
+                          <div className="mt-2.5 grid grid-cols-1 gap-3 sm:grid-cols-2 sm:pl-8">
                             <div>
                               <span className="block text-[11px] text-slate-500 dark:text-slate-400">
                                 Start Date &amp; Time{' '}
@@ -492,7 +492,7 @@ export default function ProjectModal({
                                   (time optional)
                                 </span>
                               </span>
-                              <div className="mt-1 grid grid-cols-5 gap-1.5">
+                              <div className="mt-1 grid grid-cols-2 gap-1.5 sm:grid-cols-5">
                                 <input
                                   type="date"
                                   required
@@ -505,7 +505,7 @@ export default function ProjectModal({
                                       e.target.value
                                     )
                                   }
-                                  className="col-span-3 rounded-md border border-slate-200 bg-white px-2.5 py-1.5 font-mono text-xs text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                                  className="min-w-0 rounded-md border border-slate-200 bg-white px-2.5 py-1.5 font-mono text-xs text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 sm:col-span-3 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
                                 />
                                 <input
                                   type="time"
@@ -518,7 +518,7 @@ export default function ProjectModal({
                                       e.target.value
                                     )
                                   }
-                                  className="col-span-2 rounded-md border border-slate-200 bg-white px-2 py-1.5 font-mono text-xs text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                                  className="min-w-0 rounded-md border border-slate-200 bg-white px-2 py-1.5 font-mono text-xs text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 sm:col-span-2 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
                                 />
                               </div>
                             </div>
@@ -530,7 +530,7 @@ export default function ProjectModal({
                                   (threshold)
                                 </span>
                               </span>
-                              <div className="mt-1 grid grid-cols-5 gap-1.5">
+                              <div className="mt-1 grid grid-cols-2 gap-1.5 sm:grid-cols-5">
                                 <input
                                   type="date"
                                   required
@@ -544,7 +544,7 @@ export default function ProjectModal({
                                       e.target.value
                                     )
                                   }
-                                  className="col-span-3 rounded-md border border-slate-200 bg-white px-2.5 py-1.5 font-mono text-xs text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                                  className="min-w-0 rounded-md border border-slate-200 bg-white px-2.5 py-1.5 font-mono text-xs text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 sm:col-span-3 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
                                 />
                                 <input
                                   type="time"
@@ -557,7 +557,7 @@ export default function ProjectModal({
                                       e.target.value
                                     )
                                   }
-                                  className="col-span-2 rounded-md border border-slate-200 bg-white px-2 py-1.5 font-mono text-xs text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                                  className="min-w-0 rounded-md border border-slate-200 bg-white px-2 py-1.5 font-mono text-xs text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 sm:col-span-2 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
                                 />
                               </div>
                             </div>

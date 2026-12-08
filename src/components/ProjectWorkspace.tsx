@@ -250,15 +250,36 @@ export default function ProjectWorkspace({
     });
   }, [detailTodos, taskPhaseFilter]);
 
-  const filterTabs: { id: ProjectFilter; label: string; count: number }[] = [
-    { id: 'all', label: 'All', count: overviewStats.totalProjects },
-    { id: 'active', label: 'Active', count: overviewStats.activeProjects },
+  const filterTabs: {
+    id: ProjectFilter;
+    label: string;
+    mobileLabel: string;
+    count: number;
+  }[] = [
+    {
+      id: 'all',
+      label: 'All',
+      mobileLabel: 'All',
+      count: overviewStats.totalProjects,
+    },
+    {
+      id: 'active',
+      label: 'Active',
+      mobileLabel: 'Active',
+      count: overviewStats.activeProjects,
+    },
     {
       id: 'completed',
       label: 'Completed',
+      mobileLabel: 'Done',
       count: overviewStats.completedProjects,
     },
-    { id: 'atRisk', label: 'At Risk', count: overviewStats.atRiskProjects },
+    {
+      id: 'atRisk',
+      label: 'At Risk',
+      mobileLabel: 'Risk',
+      count: overviewStats.atRiskProjects,
+    },
   ];
 
   // -------------------------------------------------------------------------
@@ -738,63 +759,63 @@ export default function ProjectWorkspace({
       transition={{ duration: 0.18, ease: SWISS_EASE }}
     >
       {/* Page Heading + Primary CTA */}
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
+      <div className="flex items-start justify-between gap-3 sm:items-end">
+        <div className="min-w-0">
+          <h1 className="text-xl font-bold tracking-tight text-slate-900 sm:text-2xl dark:text-slate-100">
             Project Workspace
           </h1>
-          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-            {userEmail} · Track multi-phase milestones, notes, and linked tasks
+          <p className="mt-1 truncate text-xs text-slate-500 sm:text-sm dark:text-slate-400">
+            {userEmail} · Track phases, notes, and linked tasks
           </p>
         </div>
 
         <button
           type="button"
           onClick={onOpenNewProject}
-          className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-blue-700 dark:bg-blue-500 dark:hover:bg-blue-600 whitespace-nowrap shrink-0"
+          className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-3.5 py-2 text-xs font-medium text-white transition-colors hover:bg-blue-700 sm:gap-2 sm:px-4 sm:py-2.5 sm:text-sm dark:bg-blue-500 dark:hover:bg-blue-600 whitespace-nowrap shrink-0"
         >
           <Plus className="h-4 w-4" />
           New Project
         </button>
       </div>
 
-      {/* 4-Column Summary KPI Strip */}
+      {/* 4-Column Summary KPI Strip (Crisp 1px Hairline Grid) */}
       <section
         aria-label="Project summary statistics"
-        className="mt-6 grid grid-cols-2 divide-y divide-slate-200 overflow-hidden rounded-xl border border-slate-200 bg-white sm:grid-cols-4 sm:divide-x sm:divide-y-0 dark:divide-slate-800 dark:border-slate-800 dark:bg-slate-900"
+        className="mt-5 grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-slate-200 bg-slate-200 sm:mt-6 sm:grid-cols-4 dark:border-slate-800 dark:bg-slate-800"
       >
-        <div className="p-5">
+        <div className="bg-white px-4 py-3.5 sm:p-5 dark:bg-slate-900">
           <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
             Total Projects
           </p>
-          <p className="mt-2 font-mono text-3xl font-semibold tracking-tight text-slate-900 tabular-nums dark:text-slate-100">
+          <p className="mt-1 font-mono text-2xl font-semibold tracking-tight text-slate-900 tabular-nums sm:mt-2 sm:text-3xl dark:text-slate-100">
             {overviewStats.totalProjects}
           </p>
         </div>
 
-        <div className="border-l border-slate-200 p-5 sm:border-l-0 dark:border-slate-800">
+        <div className="bg-white px-4 py-3.5 sm:p-5 dark:bg-slate-900">
           <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
             Active Phases
           </p>
-          <p className="mt-2 font-mono text-3xl font-semibold tracking-tight text-blue-600 tabular-nums dark:text-blue-400">
+          <p className="mt-1 font-mono text-2xl font-semibold tracking-tight text-blue-600 tabular-nums sm:mt-2 sm:text-3xl dark:text-blue-400">
             {overviewStats.activePhases}
           </p>
         </div>
 
-        <div className="p-5">
+        <div className="bg-white px-4 py-3.5 sm:p-5 dark:bg-slate-900">
           <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
             Avg. Progress
           </p>
-          <p className="mt-2 font-mono text-3xl font-semibold tracking-tight text-emerald-700 tabular-nums dark:text-emerald-400">
+          <p className="mt-1 font-mono text-2xl font-semibold tracking-tight text-emerald-700 tabular-nums sm:mt-2 sm:text-3xl dark:text-emerald-400">
             {overviewStats.avgProgress}%
           </p>
         </div>
 
-        <div className="border-l border-slate-200 p-5 sm:border-l-0 dark:border-slate-800">
+        <div className="bg-white px-4 py-3.5 sm:p-5 dark:bg-slate-900">
           <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
             At-Risk Phases
           </p>
-          <p className="mt-2 font-mono text-3xl font-semibold tracking-tight text-red-600 tabular-nums dark:text-red-400">
+          <p className="mt-1 font-mono text-2xl font-semibold tracking-tight text-red-600 tabular-nums sm:mt-2 sm:text-3xl dark:text-red-400">
             {overviewStats.atRiskPhases}
           </p>
         </div>
@@ -803,12 +824,12 @@ export default function ProjectWorkspace({
       {/* Filter & Search Toolbar */}
       <section
         aria-label="Filter and search projects"
-        className="mt-6 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between"
+        className="mt-5 flex flex-col gap-2.5 sm:mt-6 sm:gap-3 lg:flex-row lg:items-center lg:justify-between"
       >
         <div
           role="tablist"
           aria-label="Project status filter"
-          className="inline-flex flex-wrap items-center gap-1 rounded-lg bg-slate-200/70 p-1 dark:bg-slate-800/80"
+          className="grid w-full grid-cols-4 gap-1 rounded-lg bg-slate-200/70 p-1 sm:inline-flex sm:w-auto sm:items-center dark:bg-slate-800/80"
         >
           {filterTabs.map((tab) => {
             const active = filter === tab.id;
@@ -819,7 +840,7 @@ export default function ProjectWorkspace({
                 role="tab"
                 aria-selected={active}
                 onClick={() => setFilter(tab.id)}
-                className={`relative inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
+                className={`relative inline-flex items-center justify-center gap-1 rounded-md px-1.5 py-2 text-[11px] font-medium transition-colors whitespace-nowrap sm:gap-1.5 sm:px-3 sm:py-1.5 sm:text-xs ${
                   active
                     ? 'text-slate-900 dark:text-slate-100'
                     : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
@@ -832,8 +853,13 @@ export default function ProjectWorkspace({
                     className="absolute inset-0 rounded-md bg-white shadow-xs dark:bg-slate-900"
                   />
                 )}
-                <span className="relative z-10">{tab.label}</span>
-                <span className="relative z-10 font-mono text-[11px] opacity-70 tabular-nums">
+                <span className="relative z-10 sm:hidden">
+                  {tab.mobileLabel}
+                </span>
+                <span className="relative z-10 hidden sm:inline">
+                  {tab.label}
+                </span>
+                <span className="relative z-10 font-mono text-[10px] opacity-70 tabular-nums sm:text-[11px]">
                   {tab.count}
                 </span>
               </button>
@@ -849,7 +875,7 @@ export default function ProjectWorkspace({
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search projects, phases, or notes..."
             aria-label="Search projects"
-            className="w-full rounded-lg border border-slate-200 bg-white py-2 pl-9 pr-8 text-xs text-slate-900 placeholder:text-slate-400 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100 dark:placeholder:text-slate-500"
+            className="w-full rounded-lg border border-slate-200 bg-white py-2.5 pl-9 pr-8 text-xs text-slate-900 placeholder:text-slate-400 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 sm:py-2 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100 dark:placeholder:text-slate-500"
           />
           {searchQuery && (
             <button

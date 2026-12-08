@@ -312,17 +312,17 @@ export default function AuthView({
     <div className="min-h-screen bg-slate-50 text-slate-900 transition-colors dark:bg-[#0B1120] dark:text-slate-100">
       {/* Top Bar Contract: Single row, brand wordmark + utility actions */}
       <header className="border-b border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-6 px-6 py-4">
+        <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-3 px-4 sm:h-16 sm:px-6">
           <div className="flex items-center gap-2.5 whitespace-nowrap shrink-0">
             <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-900 text-white dark:bg-blue-500">
               <ScanFace className="h-4.5 w-4.5" />
             </span>
-            <span className="font-display text-lg font-bold tracking-tight text-slate-900 dark:text-slate-100">
+            <span className="font-display text-base font-bold tracking-tight text-slate-900 sm:text-lg dark:text-slate-100">
               VeriTask
             </span>
           </div>
 
-          <div className="flex items-center gap-3 shrink-0">
+          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
             <button
               type="button"
               onClick={onOpenBackupRestore}
@@ -362,7 +362,7 @@ export default function AuthView({
         </div>
       </header>
 
-      <main className="mx-auto max-w-6xl px-6 py-10 lg:py-14">
+      <main className="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-10 lg:py-14">
         {/* Model Initialization Bar */}
         <AnimatePresence>
           {modelProgress.status !== 'ready' && (
@@ -415,11 +415,11 @@ export default function AuthView({
         </AnimatePresence>
 
         {/* Balanced 2-Column Swiss Split */}
-        <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:items-stretch">
+        <div className="grid grid-cols-1 gap-6 sm:gap-8 lg:grid-cols-12 lg:items-stretch">
           {/* Left Column: Brand Statement & Auth Controls */}
-          <div className="flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-6 sm:p-8 dark:border-slate-800 dark:bg-slate-900 lg:col-span-6">
+          <div className="flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-4 sm:p-8 dark:border-slate-800 dark:bg-slate-900 lg:col-span-6">
             <div>
-              <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500 dark:text-slate-400">
                 <span>100% Serverless</span>
                 <span aria-hidden="true">·</span>
                 <span>Browser-Local Biometrics</span>
@@ -458,7 +458,7 @@ export default function AuthView({
                       role="tab"
                       aria-selected={active}
                       onClick={() => switchTab(tab.id)}
-                      className={`relative rounded-md px-3 py-2 text-xs font-medium transition-colors whitespace-nowrap ${
+                      className={`relative rounded-md px-1.5 py-2 text-[11px] font-medium transition-colors whitespace-nowrap sm:px-3 sm:text-xs ${
                         active
                           ? 'text-slate-900 dark:text-slate-100'
                           : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
@@ -586,14 +586,14 @@ export default function AuthView({
                         </button>
                       </div>
 
-                      <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
-                        <span className="font-mono tabular-nums">
+                      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 text-xs text-slate-500 dark:text-slate-400">
+                        <span className="font-mono whitespace-nowrap tabular-nums">
                           Failed attempts: {failedAttempts} / {MAX_FACE_ATTEMPTS}
                         </span>
                         <button
                           type="button"
                           onClick={() => switchTab('pin')}
-                          className="font-medium text-slate-700 underline decoration-slate-300 underline-offset-4 transition-colors hover:text-slate-900 dark:text-slate-300 dark:decoration-slate-600 dark:hover:text-slate-100"
+                          className="font-medium text-slate-700 underline decoration-slate-300 underline-offset-4 transition-colors hover:text-slate-900 whitespace-nowrap dark:text-slate-300 dark:decoration-slate-600 dark:hover:text-slate-100"
                         >
                           Use Fallback PIN instead
                         </button>

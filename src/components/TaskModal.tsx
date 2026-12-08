@@ -130,7 +130,7 @@ export default function TaskModal({
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: 0.16, ease: SWISS_EASE }}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4 backdrop-blur-[2px]"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-3 backdrop-blur-[2px] sm:p-4"
           role="dialog"
           aria-modal="true"
           aria-labelledby="task-modal-title"
@@ -146,9 +146,9 @@ export default function TaskModal({
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.97, y: 8 }}
             transition={{ duration: 0.2, ease: SWISS_EASE }}
-            className="flex max-h-[90vh] w-full max-w-lg flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl dark:border-slate-800 dark:bg-slate-900"
+            className="flex max-h-[92vh] w-full max-w-lg flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl sm:max-h-[90vh] dark:border-slate-800 dark:bg-slate-900"
           >
-            <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4 dark:border-slate-800">
+            <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3.5 sm:px-6 sm:py-4 dark:border-slate-800">
               <h2
                 id="task-modal-title"
                 className="text-base font-semibold text-slate-900 dark:text-slate-100"
@@ -167,7 +167,7 @@ export default function TaskModal({
 
             <form
               onSubmit={handleSubmit}
-              className="min-h-0 flex-1 space-y-4 overflow-y-auto p-6"
+              className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4 sm:p-6"
             >
               <AnimatePresence>
                 {error && (

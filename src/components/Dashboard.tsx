@@ -350,39 +350,59 @@ export default function Dashboard({
     return todos.filter((t) => t.projectId !== linkModalState.project?.id);
   }, [todos, linkModalState.project]);
 
-  const filterTabs: { id: TaskFilter; label: string; count: number }[] = [
-    { id: 'all', label: 'All', count: stats.total },
-    { id: 'active', label: 'Active', count: stats.pending },
-    { id: 'completed', label: 'Completed', count: stats.completed },
-    { id: 'today', label: 'Due Today', count: stats.dueToday },
+  const filterTabs: {
+    id: TaskFilter;
+    label: string;
+    mobileLabel: string;
+    count: number;
+  }[] = [
+    { id: 'all', label: 'All', mobileLabel: 'All', count: stats.total },
+    {
+      id: 'active',
+      label: 'Active',
+      mobileLabel: 'Active',
+      count: stats.pending,
+    },
+    {
+      id: 'completed',
+      label: 'Completed',
+      mobileLabel: 'Done',
+      count: stats.completed,
+    },
+    {
+      id: 'today',
+      label: 'Due Today',
+      mobileLabel: 'Today',
+      count: stats.dueToday,
+    },
+  ];
+
+  const workspaceNavItems = [
+    { id: 'tasks' as const, label: 'Tasks', count: stats.pending },
+    { id: 'projects' as const, label: 'Projects', count: projects.length },
   ];
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 transition-colors dark:bg-[#0B1120] dark:text-slate-100">
       {/* Header Bar */}
       <header className="border-b border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-6 py-4">
-          <div className="flex items-center gap-7 whitespace-nowrap shrink-0">
-            <div className="flex items-center gap-3 whitespace-nowrap shrink-0">
+        <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-3 px-4 sm:h-16 sm:px-6">
+          <div className="flex h-full items-center gap-7 whitespace-nowrap shrink-0">
+            <div className="flex items-center gap-2.5 whitespace-nowrap shrink-0">
               <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-900 text-white dark:bg-blue-500">
                 <ScanFace className="h-4.5 w-4.5" />
               </span>
-              <span className="font-display text-lg font-bold tracking-tight text-slate-900 dark:text-slate-100">
+              <span className="font-display text-base font-bold tracking-tight text-slate-900 sm:text-lg dark:text-slate-100">
                 VeriTask
               </span>
             </div>
 
-            {/* Clean Top Navigation Tabs (Tasks | Projects) */}
+            {/* Desktop Inline Navigation Tabs */}
             <nav
               aria-label="Primary workspace navigation"
-              className="flex items-center gap-5"
+              className="hidden h-full items-center gap-5 lg:flex"
             >
-              {(
-                [
-                  { id: 'tasks', label: 'Tasks', count: stats.pending },
-                  { id: 'projects', label: 'Projects', count: projects.length },
-                ] as const
-              ).map((navItem) => {
+              {workspaceNavItems.map((navItem) => {
                 const active = workspaceTab === navItem.id;
                 return (
                   <button
@@ -390,12 +410,15 @@ export default function Dashboard({
                     type="button"
                     aria-current={active ? 'page' : undefined}
                     onClick={() => {
-                      if (navItem.id === 'projects' && workspaceTab === 'projects') {
+                      if (
+                        navItem.id === 'projects' &&
+                        workspaceTab === 'projects'
+                      ) {
                         setSelectedProjectId(null);
                       }
                       setWorkspaceTab(navItem.id);
                     }}
-                    className={`relative py-1.5 text-sm font-medium transition-colors whitespace-nowrap shrink-0 ${
+                    className={`relative flex h-full items-center text-sm font-medium transition-colors whitespace-nowrap shrink-0 ${
                       active
                         ? 'text-slate-900 dark:text-slate-100'
                         : 'text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
@@ -409,9 +432,9 @@ export default function Dashboard({
                     </span>
                     {active && (
                       <motion.span
-                        layoutId="workspace-nav-underline"
+                        layoutId="workspace-nav-underline-desktop"
                         transition={{ duration: 0.18, ease: SWISS_EASE }}
-                        className="absolute inset-x-0 -bottom-[17px] h-0.5 bg-blue-600 dark:bg-blue-500"
+                        className="absolute inset-x-0 bottom-0 h-0.5 bg-blue-600 dark:bg-blue-500"
                       />
                     )}
                   </button>
@@ -420,13 +443,16 @@ export default function Dashboard({
             </nav>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
-            {/* User Name + Local Verification Status (clean unboxed typographic treatment) */}
-            <div className="mr-1 flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300">
+          <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
+            {/* Desktop User Name + Local Verification Status */}
+            <div className="mr-1 hidden items-center gap-2 text-xs text-slate-600 lg:flex dark:text-slate-300">
               <span className="font-semibold text-slate-900 dark:text-slate-100">
                 {session.user.name}
               </span>
-              <span aria-hidden="true" className="text-slate-300 dark:text-slate-700">
+              <span
+                aria-hidden="true"
+                className="text-slate-300 dark:text-slate-700"
+              >
                 ·
               </span>
               <span className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-400 whitespace-nowrap">
@@ -445,7 +471,7 @@ export default function Dashboard({
               {session.method === 'face' &&
                 typeof session.matchDistance === 'number' &&
                 session.matchDistance > 0 && (
-                  <span className="hidden font-mono text-[11px] text-slate-400 tabular-nums lg:inline">
+                  <span className="hidden font-mono text-[11px] text-slate-400 tabular-nums xl:inline">
                     (d={session.matchDistance.toFixed(2)})
                   </span>
                 )}
@@ -454,10 +480,11 @@ export default function Dashboard({
             <button
               type="button"
               onClick={onOpenBackupRestore}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700 whitespace-nowrap shrink-0"
+              aria-label="Export or import backup"
+              className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 sm:px-3 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700 whitespace-nowrap shrink-0"
             >
-              <DatabaseBackup className="h-3.5 w-3.5" />
-              Export / Import
+              <DatabaseBackup className="h-4 w-4 sm:h-3.5 sm:w-3.5" />
+              <span className="hidden sm:inline">Export / Import</span>
             </button>
 
             <button
@@ -468,7 +495,7 @@ export default function Dashboard({
                   ? 'Switch to light mode'
                   : 'Switch to dark mode'
               }
-              className="inline-flex h-8.5 w-8.5 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700 dark:hover:text-slate-100 shrink-0"
+              className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700 dark:hover:text-slate-100 shrink-0"
             >
               <AnimatePresence mode="wait" initial={false}>
                 <motion.span
@@ -491,16 +518,83 @@ export default function Dashboard({
             <button
               type="button"
               onClick={onLogout}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 transition-colors hover:border-red-200 hover:bg-red-50 hover:text-red-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:border-red-900/60 dark:hover:bg-red-950/40 dark:hover:text-red-300 whitespace-nowrap shrink-0"
+              aria-label="Logout"
+              className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 transition-colors hover:border-red-200 hover:bg-red-50 hover:text-red-700 sm:px-3 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:border-red-900/60 dark:hover:bg-red-950/40 dark:hover:text-red-300 whitespace-nowrap shrink-0"
             >
-              <LogOut className="h-3.5 w-3.5" />
-              Logout
+              <LogOut className="h-4 w-4 sm:h-3.5 sm:w-3.5" />
+              <span className="hidden sm:inline">Logout</span>
             </button>
           </div>
         </div>
+
+        {/* Mobile / Tablet Dedicated Navigation Tab Bar (Flush Underline, Zero Overlap) */}
+        <nav
+          aria-label="Workspace navigation"
+          className="grid grid-cols-2 border-t border-slate-100 lg:hidden dark:border-slate-800/80"
+        >
+          {workspaceNavItems.map((navItem) => {
+            const active = workspaceTab === navItem.id;
+            return (
+              <button
+                key={navItem.id}
+                type="button"
+                aria-current={active ? 'page' : undefined}
+                onClick={() => {
+                  if (
+                    navItem.id === 'projects' &&
+                    workspaceTab === 'projects'
+                  ) {
+                    setSelectedProjectId(null);
+                  }
+                  setWorkspaceTab(navItem.id);
+                }}
+                className={`relative flex items-center justify-center gap-1.5 py-2.5 text-xs font-semibold transition-colors whitespace-nowrap ${
+                  active
+                    ? 'text-blue-600 dark:text-blue-400'
+                    : 'text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
+                }`}
+              >
+                <span>{navItem.label}</span>
+                <span className="font-mono text-[11px] opacity-70 tabular-nums">
+                  {navItem.count}
+                </span>
+                {active && (
+                  <motion.span
+                    layoutId="workspace-nav-underline-mobile"
+                    transition={{ duration: 0.18, ease: SWISS_EASE }}
+                    className="absolute inset-x-0 bottom-0 h-0.5 bg-blue-600 dark:bg-blue-500"
+                  />
+                )}
+              </button>
+            );
+          })}
+        </nav>
       </header>
 
-      <main className="mx-auto max-w-6xl px-6 py-8">
+      <main className="mx-auto max-w-6xl px-4 py-5 sm:px-6 sm:py-8">
+        {/* Compact Mobile Identity & Local Verification Line */}
+        <div className="mb-4 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-500 lg:hidden dark:text-slate-400">
+          <span className="font-semibold text-slate-800 dark:text-slate-200">
+            {session.user.name}
+          </span>
+          <span aria-hidden="true" className="text-slate-300 dark:text-slate-700">
+            ·
+          </span>
+          <span className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-400">
+            {session.method === 'face' ? (
+              <>
+                <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
+                Verified Locally via Face ID
+              </>
+            ) : (
+              <>
+                <KeyRound className="h-3.5 w-3.5 shrink-0" />
+                Verified via Local PIN
+              </>
+            )}
+          </span>
+        </div>
+
         <AnimatePresence mode="wait">
           {workspaceTab === 'projects' ? (
             <ProjectWorkspace
@@ -545,12 +639,12 @@ export default function Dashboard({
               transition={{ duration: 0.18, ease: SWISS_EASE }}
             >
               {/* Page Heading + Primary CTA */}
-              <div className="flex flex-wrap items-end justify-between gap-4">
-                <div>
-                  <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
+              <div className="flex items-start justify-between gap-3 sm:items-end">
+                <div className="min-w-0">
+                  <h1 className="text-xl font-bold tracking-tight text-slate-900 sm:text-2xl dark:text-slate-100">
                     Task Workspace
                   </h1>
-                  <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+                  <p className="mt-1 truncate text-xs text-slate-500 sm:text-sm dark:text-slate-400">
                     {session.user.email} · Stored locally in this browser
                   </p>
                 </div>
@@ -566,19 +660,19 @@ export default function Dashboard({
                     );
                     setModalOpen(true);
                   }}
-                  className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-blue-700 dark:bg-blue-500 dark:hover:bg-blue-600 whitespace-nowrap shrink-0"
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-3.5 py-2 text-xs font-medium text-white transition-colors hover:bg-blue-700 sm:gap-2 sm:px-4 sm:py-2.5 sm:text-sm dark:bg-blue-500 dark:hover:bg-blue-600 whitespace-nowrap shrink-0"
                 >
                   <Plus className="h-4 w-4" />
                   New Task
                 </button>
               </div>
 
-        {/* 4-Column Summary Stat Strip (Single-Elevation Swiss Hairline Grid) */}
+        {/* 4-Column Summary Stat Strip (Crisp 1px Hairline Grid) */}
         <section
           aria-label="Task summary statistics"
-          className="mt-6 grid grid-cols-2 divide-y divide-slate-200 overflow-hidden rounded-xl border border-slate-200 bg-white sm:grid-cols-4 sm:divide-x sm:divide-y-0 dark:divide-slate-800 dark:border-slate-800 dark:bg-slate-900"
+          className="mt-5 grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-slate-200 bg-slate-200 sm:mt-6 sm:grid-cols-4 dark:border-slate-800 dark:bg-slate-800"
         >
-          <div className="p-5">
+          <div className="bg-white px-4 py-3.5 sm:p-5 dark:bg-slate-900">
             <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
               Total Tasks
             </p>
@@ -587,13 +681,13 @@ export default function Dashboard({
               initial={{ opacity: 0.45, y: -4 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.16, ease: SWISS_EASE }}
-              className="mt-2 font-mono text-3xl font-semibold tracking-tight text-slate-900 tabular-nums dark:text-slate-100"
+              className="mt-1 font-mono text-2xl font-semibold tracking-tight text-slate-900 tabular-nums sm:mt-2 sm:text-3xl dark:text-slate-100"
             >
               {stats.total}
             </motion.p>
           </div>
 
-          <div className="border-l border-slate-200 p-5 sm:border-l-0 dark:border-slate-800">
+          <div className="bg-white px-4 py-3.5 sm:p-5 dark:bg-slate-900">
             <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
               Completed
             </p>
@@ -602,13 +696,13 @@ export default function Dashboard({
               initial={{ opacity: 0.45, y: -4 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.16, ease: SWISS_EASE }}
-              className="mt-2 font-mono text-3xl font-semibold tracking-tight text-emerald-700 tabular-nums dark:text-emerald-400"
+              className="mt-1 font-mono text-2xl font-semibold tracking-tight text-emerald-700 tabular-nums sm:mt-2 sm:text-3xl dark:text-emerald-400"
             >
               {stats.completed}
             </motion.p>
           </div>
 
-          <div className="p-5">
+          <div className="bg-white px-4 py-3.5 sm:p-5 dark:bg-slate-900">
             <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
               Pending
             </p>
@@ -617,13 +711,13 @@ export default function Dashboard({
               initial={{ opacity: 0.45, y: -4 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.16, ease: SWISS_EASE }}
-              className="mt-2 font-mono text-3xl font-semibold tracking-tight text-slate-900 tabular-nums dark:text-slate-100"
+              className="mt-1 font-mono text-2xl font-semibold tracking-tight text-slate-900 tabular-nums sm:mt-2 sm:text-3xl dark:text-slate-100"
             >
               {stats.pending}
             </motion.p>
           </div>
 
-          <div className="border-l border-slate-200 p-5 sm:border-l-0 dark:border-slate-800">
+          <div className="bg-white px-4 py-3.5 sm:p-5 dark:bg-slate-900">
             <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
               High Priority
             </p>
@@ -632,7 +726,7 @@ export default function Dashboard({
               initial={{ opacity: 0.45, y: -4 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.16, ease: SWISS_EASE }}
-              className="mt-2 font-mono text-3xl font-semibold tracking-tight text-red-600 tabular-nums dark:text-red-400"
+              className="mt-1 font-mono text-2xl font-semibold tracking-tight text-red-600 tabular-nums sm:mt-2 sm:text-3xl dark:text-red-400"
             >
               {stats.highPriority}
             </motion.p>
@@ -642,12 +736,12 @@ export default function Dashboard({
         {/* Filter, Search, and Sort Toolbar */}
         <section
           aria-label="Filter and search tasks"
-          className="mt-6 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between"
+          className="mt-5 flex flex-col gap-2.5 sm:mt-6 sm:gap-3 lg:flex-row lg:items-center lg:justify-between"
         >
           <div
             role="tablist"
             aria-label="Task status filter"
-            className="inline-flex flex-wrap items-center gap-1 rounded-lg bg-slate-200/70 p-1 dark:bg-slate-800/80"
+            className="grid w-full grid-cols-4 gap-1 rounded-lg bg-slate-200/70 p-1 sm:inline-flex sm:w-auto sm:items-center dark:bg-slate-800/80"
           >
             {filterTabs.map((tab) => {
               const active = filter === tab.id;
@@ -658,7 +752,7 @@ export default function Dashboard({
                   role="tab"
                   aria-selected={active}
                   onClick={() => setFilter(tab.id)}
-                  className={`relative inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
+                  className={`relative inline-flex items-center justify-center gap-1 rounded-md px-1.5 py-2 text-[11px] font-medium transition-colors whitespace-nowrap sm:gap-1.5 sm:px-3 sm:py-1.5 sm:text-xs ${
                     active
                       ? 'text-slate-900 dark:text-slate-100'
                       : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
@@ -671,8 +765,13 @@ export default function Dashboard({
                       className="absolute inset-0 rounded-md bg-white shadow-xs dark:bg-slate-900"
                     />
                   )}
-                  <span className="relative z-10">{tab.label}</span>
-                  <span className="relative z-10 font-mono text-[11px] opacity-70 tabular-nums">
+                  <span className="relative z-10 sm:hidden">
+                    {tab.mobileLabel}
+                  </span>
+                  <span className="relative z-10 hidden sm:inline">
+                    {tab.label}
+                  </span>
+                  <span className="relative z-10 font-mono text-[10px] opacity-70 tabular-nums sm:text-[11px]">
                     {tab.count}
                   </span>
                 </button>
@@ -689,7 +788,7 @@ export default function Dashboard({
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search title, notes, or tags..."
                 aria-label="Search tasks"
-                className="w-full rounded-lg border border-slate-200 bg-white py-2 pl-9 pr-8 text-xs text-slate-900 placeholder:text-slate-400 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100 dark:placeholder:text-slate-500"
+                className="w-full rounded-lg border border-slate-200 bg-white py-2.5 pl-9 pr-8 text-xs text-slate-900 placeholder:text-slate-400 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 sm:py-2 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100 dark:placeholder:text-slate-500"
               />
               {searchQuery && (
                 <button
@@ -703,38 +802,46 @@ export default function Dashboard({
               )}
             </div>
 
-            {projects.length > 0 && (
-              <div className="relative flex items-center">
-                <FolderKanban className="pointer-events-none absolute left-3 h-3.5 w-3.5 text-slate-400" />
+            <div
+              className={
+                projects.length > 0
+                  ? 'grid grid-cols-2 gap-2 sm:flex sm:items-center sm:gap-2.5'
+                  : 'flex items-center'
+              }
+            >
+              {projects.length > 0 && (
+                <div className="relative flex min-w-0 items-center">
+                  <FolderKanban className="pointer-events-none absolute left-3 h-3.5 w-3.5 text-slate-400" />
+                  <select
+                    value={projectFilter}
+                    onChange={(e) => setProjectFilter(e.target.value)}
+                    aria-label="Filter tasks by project"
+                    className="w-full min-w-0 appearance-none truncate rounded-lg border border-slate-200 bg-white py-2.5 pl-8 pr-7 text-xs font-medium text-slate-700 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 sm:w-auto sm:max-w-[190px] sm:py-2 sm:pr-8 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200"
+                  >
+                    <option value="all">Project: All</option>
+                    <option value="unlinked">Project: Standalone</option>
+                    {projects.map((project) => (
+                      <option key={project.id} value={project.id}>
+                        {project.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+
+              <div className="relative flex w-full min-w-0 items-center sm:w-auto">
+                <ArrowUpDown className="pointer-events-none absolute left-3 h-3.5 w-3.5 text-slate-400" />
                 <select
-                  value={projectFilter}
-                  onChange={(e) => setProjectFilter(e.target.value)}
-                  aria-label="Filter tasks by project"
-                  className="w-full appearance-none rounded-lg border border-slate-200 bg-white py-2 pl-8 pr-8 text-xs font-medium text-slate-700 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 sm:w-auto sm:max-w-[190px]"
+                  value={sortBy}
+                  onChange={(e) => setSortBy(e.target.value as TaskSort)}
+                  aria-label="Sort tasks"
+                  className="w-full min-w-0 appearance-none truncate rounded-lg border border-slate-200 bg-white py-2.5 pl-8 pr-7 text-xs font-medium text-slate-700 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 sm:w-auto sm:py-2 sm:pr-8 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200"
                 >
-                  <option value="all">Project: All</option>
-                  <option value="unlinked">Project: Standalone</option>
-                  {projects.map((project) => (
-                    <option key={project.id} value={project.id}>
-                      {project.name}
-                    </option>
-                  ))}
+                  <option value="priority">Sort: Priority</option>
+                  <option value="dueDate">Sort: Due Date</option>
+                  <option value="createdAt">Sort: Newest</option>
                 </select>
               </div>
-            )}
-
-            <div className="relative flex items-center">
-              <ArrowUpDown className="pointer-events-none absolute left-3 h-3.5 w-3.5 text-slate-400" />
-              <select
-                value={sortBy}
-                onChange={(e) => setSortBy(e.target.value as TaskSort)}
-                aria-label="Sort tasks"
-                className="w-full appearance-none rounded-lg border border-slate-200 bg-white py-2 pl-8 pr-8 text-xs font-medium text-slate-700 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 sm:w-auto"
-              >
-                <option value="priority">Sort: Priority</option>
-                <option value="dueDate">Sort: Due Date</option>
-                <option value="createdAt">Sort: Newest</option>
-              </select>
             </div>
           </div>
         </section>
@@ -750,7 +857,7 @@ export default function Dashboard({
               initial={{ opacity: 0, y: 6 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.18, ease: SWISS_EASE }}
-              className="flex flex-col items-center justify-center px-6 py-16 text-center"
+              className="flex flex-col items-center justify-center px-4 py-12 text-center sm:px-6 sm:py-16"
             >
               <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">
                 {todos.length === 0
@@ -828,9 +935,9 @@ export default function Dashboard({
                       animate={{ opacity: 1, y: 0 }}
                       exit={{ opacity: 0, x: 14 }}
                       transition={{ duration: 0.18, ease: SWISS_EASE }}
-                      className="group flex items-start justify-between gap-4 px-5 py-4 transition-colors hover:bg-slate-50/80 dark:hover:bg-slate-800/40"
+                      className="group flex items-start justify-between gap-3 px-4 py-3.5 transition-colors hover:bg-slate-50/80 sm:gap-4 sm:px-5 sm:py-4 dark:hover:bg-slate-800/40"
                     >
-                      <div className="flex min-w-0 flex-1 items-start gap-3.5">
+                      <div className="flex min-w-0 flex-1 items-start gap-3 sm:gap-3.5">
                         <motion.button
                           type="button"
                           whileTap={{ scale: 0.85 }}

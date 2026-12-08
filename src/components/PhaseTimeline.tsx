@@ -426,11 +426,11 @@ export default function PhaseTimeline({
       </div>
 
       {/* Axis Scale Row */}
-      <div className="hidden border-b border-slate-100 bg-slate-50/70 px-5 py-2 md:grid md:grid-cols-12 md:items-center md:gap-4 dark:border-slate-800/70 dark:bg-slate-950/40">
-        <div className="col-span-5 text-[11px] font-medium text-slate-500 dark:text-slate-400">
+      <div className="border-b border-slate-100 bg-slate-50/70 px-4 py-2 sm:px-5 md:grid md:grid-cols-12 md:items-center md:gap-4 dark:border-slate-800/70 dark:bg-slate-950/40">
+        <div className="hidden text-[11px] font-medium text-slate-500 md:col-span-5 md:block dark:text-slate-400">
           Phase & Threshold Window
         </div>
-        <div className="relative col-span-7 flex items-center justify-between font-mono text-[11px] text-slate-500 tabular-nums dark:text-slate-400">
+        <div className="relative flex items-center justify-between font-mono text-[11px] text-slate-500 tabular-nums md:col-span-7 dark:text-slate-400">
           <span>{startLabel}</span>
           {midLabel && midLabel !== startLabel && midLabel !== endLabel && (
             <span>{midLabel}</span>
@@ -483,13 +483,13 @@ export default function PhaseTimeline({
                 onSelectPhase(isSelected ? null : item.phase.id)
               }
               aria-pressed={isSelected}
-              className={`block w-full px-5 py-3.5 text-left transition-colors ${
+              className={`block w-full px-4 py-3.5 text-left transition-colors sm:px-5 ${
                 isSelected
                   ? 'bg-blue-50/70 dark:bg-blue-950/25'
                   : 'hover:bg-slate-50/80 dark:hover:bg-slate-800/35'
               }`}
             >
-              <div className="grid grid-cols-1 gap-3 md:grid-cols-12 md:items-center md:gap-4">
+              <div className="grid grid-cols-1 gap-2.5 md:grid-cols-12 md:items-center md:gap-4">
                 {/* Left Metadata */}
                 <div className="md:col-span-5">
                   <div className="flex items-center gap-2">
@@ -506,7 +506,7 @@ export default function PhaseTimeline({
                       {item.phase.name}
                     </span>
                   </div>
-                  <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 pl-6 text-[11px] text-slate-500 dark:text-slate-400">
+                  <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-slate-500 sm:pl-6 dark:text-slate-400">
                     <span className="font-mono tabular-nums">
                       {formatPhaseWindow(item.phase)}
                     </span>
